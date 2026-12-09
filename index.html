@@ -22,6 +22,9 @@
   .opt:disabled{cursor:default}
   .note{margin-top:14px;font-size:16px;color:var(--muted);min-height:22px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+  textarea{width:100%;font:400 17px/1.4 var(--font);color:#fff;background:#060b16;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:10px;resize:vertical}
+  .send{margin-top:10px;font:600 17px var(--font);color:#06101f;background:var(--blue);border:0;border-radius:10px;padding:12px 20px;cursor:pointer}
+  .send:disabled{opacity:.5;cursor:default}
   input{width:100%;font:500 18px var(--font);color:#fff;background:#060b16;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:10px}
   .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--muted);margin-right:8px;vertical-align:middle}
   .dot.on{background:var(--lime)}
@@ -34,10 +37,16 @@
   <div class="eyebrow"><span class="dot" id="dot"></span><span id="conn">Connecting</span></div>
   <section id="view"></section>
   <div class="card" style="margin-top:30px">
+    <div style="font-size:16px">Ask the presenters a question, at any time</div>
+    <textarea id="ask" maxlength="280" rows="3" placeholder="It goes to the presenters, not the main screen"></textarea>
+    <button class="send" id="askBtn">Send question</button>
+    <div class="note" id="askNote"></div>
+  </div>
+  <div class="card" style="margin-top:16px">
     <div style="font-size:16px">Nickname for the quiz, optional</div>
     <input id="nick" maxlength="20" autocomplete="off" placeholder="Leave blank to stay anonymous">
   </div>
-  <footer>Polls are anonymous. Keep this page open; each question appears here when it starts.</footer>
+  <footer>Polls are anonymous. Keep this page open. Each question appears here when it starts.</footer>
 </main>
 <script>
 (() => {
@@ -96,6 +105,17 @@
     joinTimer = setTimeout(() => { if (state.r && joinedRound !== state.r) { joinedRound = state.r; send({ t:'join', r:state.r }).catch(() => {}); } }, 1200);
     render();
   }
+  const ask = document.getElementById('ask'), askBtn = document.getElementById('askBtn'), askNote = document.getElementById('askNote');
+  askBtn.onclick = () => {
+    const text = ask.value.trim();
+    if (!text) { askNote.textContent = 'Type a question first.'; return; }
+    if (!state.r) { askNote.textContent = 'Not connected to the session yet. Try again in a moment.'; return; }
+    askBtn.disabled = true; askNote.textContent = 'Sending.';
+    send({ t:'ask', r:state.r, text }).then(() => {
+      ask.value = ''; askNote.textContent = 'Sent.' + (nick.value.trim() ? ' Your nickname is shown with it.' : '');
+    }).catch(() => { askNote.textContent = 'Not sent. Check your connection and try again.'; })
+      .finally(() => { askBtn.disabled = false; });
+  };
   const dot = document.getElementById('dot'), conn = document.getElementById('conn');
   const es = new EventSource(base + '/sse?since=all');
   es.onopen = () => { dot.classList.add('on'); conn.textContent = 'Connected'; };
